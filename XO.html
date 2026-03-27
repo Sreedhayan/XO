@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unbeatable Tic-Tac-Toe</title>
+    <style>
+        :root {
+            --bg: #1a1a1a;
+            --cell-bg: #2d2d2d;
+            --text: #ffffff;
+            --accent: #00ffcc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        h1 { margin-bottom: 20px; }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 10px;
+        }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            background-color: var(--cell-bg);
+            border: none;
+            border-radius: 8px;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: var(--text);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+
+        .cell:hover { background-color: #3d3d3d; }
+        .cell.taken { cursor: not-allowed; }
+        .cell.win { color: var(--accent); }
+
+        #status { margin-top: 20px; font-size: 1.2rem; height: 1.5rem; }
+
+        button#reset {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background-color: var(--accent);
+            border: none;
+            border-radius: 5px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button#reset:hover { opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <h1>Impossible Mode</h1>
+    <div class="board" id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+    </div>
+    <div id="status">Your turn! (X)</div>
+    <button id="reset">Restart Game</button>
+
+    <script>
+        const boardElement = document.getElementById('board');
+        const cells = document.querySelectorAll('.cell');
+        const statusText = document.getElementById('status');
+        const resetBtn = document.getElementById('reset');
+
+        let board = Array(9).fill(null);
+        const HUMAN = 'X';
+        const AI = 'O';
+
+        const winConditions = [
+            [0,1,2], [3,4,5], [6,7,8], // Rows
+            [0,3,6], [1,4,7], [2,5,8], // Cols
+            [0,4,8], [2,4,6]           // Diagonals
+        ];
+
+        cells.forEach(cell => cell.addEventListener('click', handleClick));
+        resetBtn.addEventListener('click', resetGame);
+
+        function handleClick(e) {
+            const index = e.target.dataset.index;
+            if (board[index] || checkWinner(board)) return;
+
+            makeMove(index, HUMAN);
+            
+            if (!checkWinner(board) && board.includes(null)) {
+                statusText.innerText = "AI is thinking...";
+                setTimeout(() => {
+                    const bestMove = minimax(board, AI).index;
+                    makeMove(bestMove, AI);
+                    if (checkWinner(board)) {
+                        statusText.innerText = "AI wins! Better luck next time.";
+                    } else if (!board.includes(null)) {
+                        statusText.innerText = "It's a draw!";
+                    } else {
+                        statusText.innerText = "Your turn!";
+                    }
+                }, 400);
+            } else if (!board.includes(null) && !checkWinner(board)) {
+                statusText.innerText = "It's a draw!";
+            }
+        }
+
+        function makeMove(index, player) {
+            board[index] = player;
+            cells[index].innerText = player;
+            cells[index].classList.add('taken');
+        }
+
+        function checkWinner(b) {
+            for (let condition of winConditions) {
+                const [a, b1, c] = condition;
+                if (b[a] && b[a] === b[b1] && b[a] === b[c]) {
+                    return b[a];
+                }
+            }
+            return null;
+        }
+
+        // --- THE MINIMAX ALGORITHM ---
+        function minimax(newBoard, player) {
+            const availSpots = newBoard.map((v, i) => v === null ? i : null).filter(v => v !== null);
+
+            if (checkWinner(newBoard) === HUMAN) return { score: -10 };
+            if (checkWinner(newBoard) === AI) return { score: 10 };
+            if (availSpots.length === 0) return { score: 0 };
+
+            const moves = [];
+            for (let i = 0; i < availSpots.length; i++) {
+                let move = {};
+                move.index = availSpots[i];
+                newBoard[availSpots[i]] = player;
+
+                if (player === AI) {
+                    move.score = minimax(newBoard, HUMAN).score;
+                } else {
+                    move.score = minimax(newBoard, AI).score;
+                }
+
+                newBoard[availSpots[i]] = null;
+                moves.push(move);
+            }
+
+            let bestMove;
+            if (player === AI) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < moves.length; i++) {
+                    if (moves[i].score > bestScore) {
+                        bestScore = moves[i].score;
+                        bestMove = i;
+                    }
+                }
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < moves.length; i++) {
+                    if (moves[i].score < bestScore) {
+                        bestScore = moves[i].score;
+                        bestMove = i;
+                    }
+                }
+            }
+            return moves[bestMove];
+        }
+
+        function resetGame() {
+            board = Array(9).fill(null);
+            cells.forEach(cell => {
+                cell.innerText = '';
+                cell.classList.remove('taken');
+            });
+            statusText.innerText = "Your turn!";
+        }
+    </script>
+</body>
+</html>
